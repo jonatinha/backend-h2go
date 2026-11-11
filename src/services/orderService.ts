@@ -209,13 +209,6 @@ export class OrderService {
       throw new Error('ADDRESS_REQUIRED: Endereço é obrigatório para entrega.');
     }
 
-    const shippingFee = await shippingService.getShippingFee();
-    let cartId: string | null = null;
-    if (!options?.skipCart) {
-      const cart = await cartRepository.getOrCreateActiveCart(userId, shippingFee);
-      cartId = cart.id;
-    }
-
     const address = await addressRepository.findById(input.address_id, userId);
     if (!address) {
       throw new Error('ADDRESS_NOT_FOUND: Endereço selecionado não encontrado ou inválido.');
@@ -226,6 +219,13 @@ export class OrderService {
       throw new Error(
         `OUT_OF_COVERAGE: Entregas disponíveis apenas para Ribeirão Branco - SP. O endereço selecionado é em ${address.city} - ${address.state}.`
       );
+    }
+
+    const shippingFee = await shippingService.resolveShippingFeeForAddress(address);
+    let cartId: string | null = null;
+    if (!options?.skipCart) {
+      const cart = await cartRepository.getOrCreateActiveCart(userId, shippingFee);
+      cartId = cart.id;
     }
 
     const total = addMoney(subtotal, shippingFee);

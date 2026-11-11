@@ -54,6 +54,19 @@ export class StockService {
     return [...memoryMovements].reverse().slice(0, limit);
   }
 
+  async assertAvailableForSale(productId: string, quantity: number): Promise<void> {
+    const product = await productRepository.findById(productId);
+    if (!product) throw new Error('PRODUCT_NOT_FOUND: Produto não encontrado.');
+    if (!product.stock_control_enabled) return;
+    const margin = Math.max(0, await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
+    const sellable = Math.max(0, Math.floor(Number(product.stock_quantity) || 0) - margin);
+    if (quantity > sellable) {
+      throw new Error(
+        `INSUFFICIENT_STOCK: ${product.name} não está disponível nessa quantidade no momento.`,
+      );
+    }
+  }
+
   async move(input: {
     productId: string;
     type: StockMovementType;

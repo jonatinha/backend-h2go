@@ -1,6 +1,12 @@
 ﻿import { Product, PackageCalculation } from '../types/index.js';
 import { productRepository } from '../repositories/productRepository.js';
 import { calculatePackage } from '../utils/fardo.js';
+import { settingsRepository } from '../repositories/settingsRepository.js';
+
+export type StorefrontProduct = Omit<Product, 'stock_quantity' | 'stock_control_enabled'> & {
+  purchase_limit: number | null;
+  available: boolean;
+};
 
 export class ProductService {
   async listProducts(options?: {
@@ -51,6 +57,28 @@ export class ProductService {
     }
 
     return { valid: true };
+  }
+
+  async toStorefrontProduct(product: Product): Promise<StorefrontProduct> {
+    const margin = Math.max(0, await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
+    let available = product.is_active;
+    let purchase_limit: number | null = product.maximum_quantity;
+
+    if (product.stock_control_enabled) {
+      const sellable = Math.max(0, Math.floor(Number(product.stock_quantity) || 0) - margin);
+      if (sellable <= 0) {
+        available = false;
+        purchase_limit = 0;
+      } else {
+        purchase_limit =
+          product.maximum_quantity != null
+            ? Math.min(product.maximum_quantity, sellable)
+            : sellable;
+      }
+    }
+
+    const { stock_quantity: _sq, stock_control_enabled: _sc, ...rest } = product;
+    return { ...rest, available, purchase_limit };
   }
 
   getPackageInfo(product: Product, quantity: number): PackageCalculation {

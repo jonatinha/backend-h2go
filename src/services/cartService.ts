@@ -3,6 +3,7 @@ import { cartRepository } from '../repositories/cartRepository.js';
 import { productRepository } from '../repositories/productRepository.js';
 import { productService } from './productService.js';
 import { shippingService } from './shippingService.js';
+import { stockService } from './stockService.js';
 
 export class CartService {
   async getCart(userId: string): Promise<Cart> {
@@ -23,6 +24,8 @@ export class CartService {
     if (!validation.valid) {
       throw new Error(`INVALID_QTY: ${validation.error}`);
     }
+
+    await stockService.assertAvailableForSale(productId, quantity);
 
     const shippingFee = await shippingService.getShippingFee();
     const cart = await cartRepository.getOrCreateActiveCart(userId, shippingFee);
@@ -51,6 +54,8 @@ export class CartService {
     if (!validation.valid) {
       throw new Error(`INVALID_QTY: ${validation.error}`);
     }
+
+    await stockService.assertAvailableForSale(item.product_id, quantity);
 
     await cartRepository.updateItemQuantity(itemId, cart.id, quantity);
     return cartRepository.getOrCreateActiveCart(userId, shippingFee);

@@ -23,10 +23,15 @@ export class ProductController {
       isActive: query.is_active ?? true,
     });
 
-    const enriched = products.map((p) => ({
-      ...p,
-      package_info: productService.getPackageInfo(p, p.minimum_quantity),
-    }));
+    const enriched = await Promise.all(
+      products.map(async (p) => {
+        const storefront = await productService.toStorefrontProduct(p);
+        return {
+          ...storefront,
+          package_info: productService.getPackageInfo(p, p.minimum_quantity),
+        };
+      }),
+    );
 
     return reply.send(formatPaginated(enriched, total, query.page, query.limit));
   }
@@ -43,9 +48,9 @@ export class ProductController {
 
     return reply.send(
       formatSuccess({
-        ...product,
+        ...(await productService.toStorefrontProduct(product)),
         package_info: productService.getPackageInfo(product, product.minimum_quantity),
-      })
+      }),
     );
   }
 
@@ -61,9 +66,9 @@ export class ProductController {
 
     return reply.send(
       formatSuccess({
-        ...product,
+        ...(await productService.toStorefrontProduct(product)),
         package_info: productService.getPackageInfo(product, product.minimum_quantity),
-      })
+      }),
     );
   }
 
@@ -78,7 +83,8 @@ export class ProductController {
       categoryId: id,
       isActive: true,
     });
-    return reply.send(formatPaginated(products, total, 1, total || 20));
+    const storefront = await Promise.all(products.map((p) => productService.toStorefrontProduct(p)));
+    return reply.send(formatPaginated(storefront, total, 1, total || 20));
   }
 
   // Admin Actions
