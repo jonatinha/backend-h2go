@@ -21,6 +21,8 @@ export class ShippingController {
           distance_km: null,
           zone: 0,
           requires_quote: false,
+          mode: 'pickup',
+          rule_label: fee <= 0 ? 'Retirada grátis' : 'Taxa de retirada',
         }),
       );
     }
@@ -31,15 +33,17 @@ export class ShippingController {
         return reply.status(400).send(
           formatError(
             'SHIPPING_QUOTE_REQUIRED',
-            'Distância acima de 30 km. Fale conosco para orçamento de frete.',
+            'Distância acima da área configurada. Fale conosco para orçamento de frete.',
             request.requestId,
           ),
         );
       }
       return reply.send(formatSuccess(quote));
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Não foi possível calcular o frete.';
-      return reply.status(400).send(formatError('SHIPPING_FAILED', message, request.requestId));
+      const raw = e instanceof Error ? e.message : 'Não foi possível calcular o frete.';
+      const code = raw.includes(':') ? raw.split(':')[0] : 'SHIPPING_FAILED';
+      const message = raw.replace(/^[^:]+:\s*/, '');
+      return reply.status(400).send(formatError(code || 'SHIPPING_FAILED', message, request.requestId));
     }
   }
 }

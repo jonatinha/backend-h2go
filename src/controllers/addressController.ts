@@ -68,6 +68,8 @@ export class AddressController {
       city: body.city,
       state: body.state,
       reference: body.reference || null,
+      latitude: body.latitude ?? null,
+      longitude: body.longitude ?? null,
       is_default: body.is_default,
     });
 

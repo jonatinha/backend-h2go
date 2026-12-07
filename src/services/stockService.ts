@@ -2,6 +2,7 @@ import type { Order } from '../types/index.js';
 import { productRepository } from '../repositories/productRepository.js';
 import { settingsRepository } from '../repositories/settingsRepository.js';
 import { supabaseAdmin, isSupabaseConfigured } from '../repositories/supabaseClient.js';
+import { normalizeSaleMargin, sellableFromStock } from '../utils/stockMargin.js';
 
 export type StockMovementType = 'in' | 'out' | 'adjustment';
 
@@ -58,8 +59,8 @@ export class StockService {
     const product = await productRepository.findById(productId);
     if (!product) throw new Error('PRODUCT_NOT_FOUND: Produto não encontrado.');
     if (!product.stock_control_enabled) return;
-    const margin = Math.max(0, await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
-    const sellable = Math.max(0, Math.floor(Number(product.stock_quantity) || 0) - margin);
+    const margin = normalizeSaleMargin(await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
+    const sellable = sellableFromStock(product.stock_quantity, margin);
     if (quantity > sellable) {
       throw new Error(
         `INSUFFICIENT_STOCK: ${product.name} não está disponível nessa quantidade no momento.`,
@@ -90,9 +91,9 @@ export class StockService {
       if (input.type === 'in') next = current + quantity;
       else if (input.type === 'out') {
         const margin = input.orderId
-          ? Math.max(0, await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0))
+          ? normalizeSaleMargin(await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0))
           : 0;
-        const sellable = Math.max(0, current - margin);
+        const sellable = sellableFromStock(current, margin);
         if (sellable < quantity) {
           throw new Error(
             input.orderId

@@ -91,8 +91,8 @@ describe('Integração Completa da API H2GO Smart', () => {
     const body = JSON.parse(res.payload);
     expect(body.success).toBe(true);
     expect(body.data.subtotal).toBe(3.18); // 2 * 1.59
-    expect(body.data.shipping_fee).toBe(4.98); // Frete Ribeirão Branco
-    expect(body.data.total).toBe(8.16); // 3.18 + 4.98 = 8.16
+    expect(body.data.shipping_fee).toBe(0); // Frete só entra quando o lugar é escolhido
+    expect(body.data.total).toBe(3.18);
   });
 
   it('POST /api/v1/cart/items deve rejeitar copo 200ml com quantidade inválida (ex: 3 unidades)', async () => {
@@ -127,6 +127,8 @@ describe('Integração Completa da API H2GO Smart', () => {
         city: 'Ribeirão Branco',
         state: 'SP',
         reference: 'Próximo à praça',
+        latitude: -24.2209,
+        longitude: -48.7656,
         is_default: true,
       },
     });
@@ -184,7 +186,8 @@ describe('Integração Completa da API H2GO Smart', () => {
     expect(body1.success).toBe(true);
     expect(body1.data.status).toBe('pending');
     expect(body1.data.subtotal).toBe(3.18);
-    expect(body1.data.total).toBe(8.16);
+    expect(body1.data.shipping_fee).toBe(4.99);
+    expect(body1.data.total).toBe(8.17);
     expect(body1.data.payment.status).toBe('pending');
 
     const createdOrderId = body1.data.id;

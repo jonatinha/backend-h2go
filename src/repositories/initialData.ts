@@ -164,7 +164,10 @@ export const INITIAL_SETTINGS: SystemSetting[] = [
   { id: '1', key: 'STORE_NAME', value: 'H2GO Smart', description: 'Nome da Loja', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '2', key: 'STORE_CITY', value: 'Ribeirão Branco', description: 'Cidade de Atendimento', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '3', key: 'STORE_STATE', value: 'SP', description: 'Estado de Atendimento', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-  { id: '4', key: 'SHIPPING_FEE', value: '4.99', description: 'Frete mínimo (zona 1 · até 5 km) — demais faixas por distância', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: '4', key: 'SHIPPING_FEE', value: '4.99', description: 'Frete fixo, usado quando o modo do frete é valor único', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: '4d', key: 'SHIPPING_MODE', value: 'distance', description: 'Modo do frete: distance (por km) ou fixed (valor único)', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: '4e', key: 'SHIPPING_MAX_KM', value: '30', description: 'Acima desta distância o frete vira orçamento', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: '4f', key: 'SHIPPING_ZONES', value: '[{"maxKm":5,"fee":4.99},{"maxKm":8,"fee":6.99},{"maxKm":12,"fee":9.99},{"maxKm":15,"fee":12.99},{"maxKm":20,"fee":16.99},{"maxKm":25,"fee":21.99},{"maxKm":30,"fee":26.99}]', description: 'Faixas de frete por distância', is_public: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '4b', key: 'SHIPPING_ORIGIN_LAT', value: '-24.2209', description: 'Latitude da sede H2Go (CEP 18430-049)', is_public: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '4c', key: 'SHIPPING_ORIGIN_LNG', value: '-48.7656', description: 'Longitude da sede H2Go (CEP 18430-049)', is_public: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '5', key: 'CURRENCY', value: 'BRL', description: 'Moeda Padrão', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
@@ -186,5 +189,5 @@ export const INITIAL_SETTINGS: SystemSetting[] = [
   { id: '18', key: 'COMPANY_PHONE', value: '+55 15 98110-6153', description: 'Telefone de contato da empresa', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '19', key: 'DRIVER_SUPPORT_PHONE', value: '+55 15 98110-6153', description: 'Telefone ou WhatsApp para o botão Fale Conosco do app entregador', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
   { id: '20', key: 'DRIVER_SUPPORT_URL', value: 'https://wa.me/5515981106153', description: 'URL de atendimento (WhatsApp web, formulário, etc.)', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-  { id: '21', key: 'LOW_STOCK_THRESHOLD', value: '10', description: 'Margem reservada: o cliente só compra até restar essa quantidade', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: '21', key: 'LOW_STOCK_THRESHOLD', value: '0', description: 'Margem de venda. 0 vende o estoque inteiro. Negativa segura unidades. Positiva é ignorada.', is_public: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
 ];

@@ -19,6 +19,7 @@ import {
 } from '../schemas/order.schema.js';
 import { createAddressSchema } from '../schemas/address.schema.js';
 import { formatSuccess, formatPaginated, formatError } from '../utils/response.js';
+import { isLowStock, normalizeSaleMargin, sellableFromStock } from '../utils/stockMargin.js';
 import { withoutDeliveryQrToken } from '../utils/deliveryQr.js';
 import { redeemDeliveryQr } from '../services/deliveryQrService.js';
 import type { Order, UserProfile } from '../types/index.js';
@@ -227,7 +228,13 @@ export class AdminController {
         formatError('INVALID_SETTING', 'Chave e valor são obrigatórios.', request.requestId)
       );
     }
-    const adminOnlyKeys = new Set(['COMPANY_CNPJ', 'COMPANY_LEGAL_NAME']);
+    const adminOnlyKeys = new Set([
+      'COMPANY_CNPJ',
+      'COMPANY_LEGAL_NAME',
+      'SHIPPING_ZONES',
+      'SHIPPING_ORIGIN_LAT',
+      'SHIPPING_ORIGIN_LNG',
+    ]);
     const isPublic = adminOnlyKeys.has(body.key) ? false : true;
     const setting = await settingsRepository.setKey(
       body.key,
@@ -430,9 +437,9 @@ export class AdminController {
     const [productsResult, movements, lowStockThreshold] = await Promise.all([
       productRepository.findAll({ page: 1, limit: 100 }),
       stockService.listMovements(100),
-      settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 10),
+      settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0),
     ]);
-    const threshold = Number.isFinite(lowStockThreshold) ? lowStockThreshold : 10;
+    const threshold = normalizeSaleMargin(lowStockThreshold);
     return reply.send(formatSuccess({
       low_stock_threshold: threshold,
       products: productsResult.products.map((product) => {
@@ -444,7 +451,8 @@ export class AdminController {
           stock_quantity: quantity,
           stock_control_enabled: product.stock_control_enabled,
           is_active: product.is_active,
-          low_stock: product.stock_control_enabled !== false && quantity <= threshold,
+          sellable_quantity: product.stock_control_enabled === false ? null : sellableFromStock(quantity, threshold),
+          low_stock: product.stock_control_enabled !== false && isLowStock(quantity, threshold),
         };
       }),
       movements,

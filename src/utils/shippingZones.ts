@@ -1,13 +1,15 @@
-/** Tabela H2Go Smart — distância da rota (sede CEP 18430-049) × faixa de frete. */
+/** Tabela padrão H2Go — usada quando o OPS ainda não salvou faixas próprias. */
 export const SHIPPING_ZONES = [
-  { zone: 1, maxKm: 5, fee: 4.99 },
-  { zone: 2, maxKm: 8, fee: 6.99 },
-  { zone: 3, maxKm: 12, fee: 9.99 },
-  { zone: 4, maxKm: 15, fee: 12.99 },
-  { zone: 5, maxKm: 20, fee: 16.99 },
-  { zone: 6, maxKm: 25, fee: 21.99 },
-  { zone: 7, maxKm: 30, fee: 26.99 },
+  { maxKm: 5, fee: 4.99 },
+  { maxKm: 8, fee: 6.99 },
+  { maxKm: 12, fee: 9.99 },
+  { maxKm: 15, fee: 12.99 },
+  { maxKm: 20, fee: 16.99 },
+  { maxKm: 25, fee: 21.99 },
+  { maxKm: 30, fee: 26.99 },
 ] as const;
+
+export type ShippingBand = { maxKm: number; fee: number };
 
 /** Aproxima distância de rota a partir de linha reta (fator rodoviário). */
 const ROAD_FACTOR = 1.28;
@@ -38,36 +40,72 @@ export function estimateRouteDistanceKm(
 }
 
 export type ShippingQuote = {
-  distance_km: number;
+  distance_km: number | null;
   zone: number;
   shipping_fee: number;
   requires_quote: boolean;
+  mode: 'fixed' | 'distance' | 'pickup';
+  rule_label: string;
 };
 
-export function shippingQuoteForDistanceKm(distanceKm: number): ShippingQuote {
-  if (distanceKm > 30) {
+export function parseShippingZones(raw: string | null | undefined): ShippingBand[] {
+  if (!raw?.trim()) return SHIPPING_ZONES.map((zone) => ({ ...zone }));
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return SHIPPING_ZONES.map((zone) => ({ ...zone }));
+    const zones = parsed
+      .map((row) => {
+        const item = row as { maxKm?: unknown; max_km?: unknown; fee?: unknown };
+        return {
+          maxKm: Number(item.maxKm ?? item.max_km),
+          fee: Number(item.fee),
+        };
+      })
+      .filter((row) => Number.isFinite(row.maxKm) && row.maxKm > 0 && Number.isFinite(row.fee) && row.fee >= 0)
+      .sort((a, b) => a.maxKm - b.maxKm);
+    return zones.length ? zones : SHIPPING_ZONES.map((zone) => ({ ...zone }));
+  } catch {
+    return SHIPPING_ZONES.map((zone) => ({ ...zone }));
+  }
+}
+
+export function shippingQuoteForDistanceKm(
+  distanceKm: number,
+  zones: readonly ShippingBand[] = SHIPPING_ZONES,
+  maxKm = 30,
+): ShippingQuote {
+  const bands = zones.length ? zones : SHIPPING_ZONES;
+  const limit = maxKm > 0 ? maxKm : bands[bands.length - 1].maxKm;
+  if (distanceKm > limit) {
     return {
       distance_km: distanceKm,
-      zone: 8,
+      zone: bands.length + 1,
       shipping_fee: 0,
       requires_quote: true,
+      mode: 'distance',
+      rule_label: `Acima de ${limit} km`,
     };
   }
-  for (const band of SHIPPING_ZONES) {
+  for (let index = 0; index < bands.length; index += 1) {
+    const band = bands[index];
     if (distanceKm <= band.maxKm) {
       return {
         distance_km: distanceKm,
-        zone: band.zone,
+        zone: index + 1,
         shipping_fee: band.fee,
         requires_quote: false,
+        mode: 'distance',
+        rule_label: `Até ${band.maxKm} km`,
       };
     }
   }
-  const last = SHIPPING_ZONES[SHIPPING_ZONES.length - 1];
+  const last = bands[bands.length - 1];
   return {
     distance_km: distanceKm,
-    zone: last.zone,
+    zone: bands.length,
     shipping_fee: last.fee,
     requires_quote: false,
+    mode: 'distance',
+    rule_label: `Até ${last.maxKm} km`,
   };
 }

@@ -2,6 +2,7 @@
 import { productRepository } from '../repositories/productRepository.js';
 import { calculatePackage } from '../utils/fardo.js';
 import { settingsRepository } from '../repositories/settingsRepository.js';
+import { normalizeSaleMargin, sellableFromStock } from '../utils/stockMargin.js';
 
 export type StorefrontProduct = Omit<Product, 'stock_quantity' | 'stock_control_enabled'> & {
   purchase_limit: number | null;
@@ -60,12 +61,12 @@ export class ProductService {
   }
 
   async toStorefrontProduct(product: Product): Promise<StorefrontProduct> {
-    const margin = Math.max(0, await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
+    const margin = normalizeSaleMargin(await settingsRepository.getNumber('LOW_STOCK_THRESHOLD', 0));
     let available = product.is_active;
     let purchase_limit: number | null = product.maximum_quantity;
 
     if (product.stock_control_enabled) {
-      const sellable = Math.max(0, Math.floor(Number(product.stock_quantity) || 0) - margin);
+      const sellable = sellableFromStock(product.stock_quantity, margin);
       if (sellable <= 0) {
         available = false;
         purchase_limit = 0;
