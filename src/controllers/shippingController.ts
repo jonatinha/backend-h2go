@@ -8,6 +8,11 @@ const quoteSchema = z.object({
   fulfillment_type: z.enum(['delivery', 'pickup']).default('delivery'),
   latitude: z.coerce.number().nullable().optional(),
   longitude: z.coerce.number().nullable().optional(),
+  street: z.string().max(255).optional(),
+  number: z.string().max(40).optional(),
+  neighborhood: z.string().max(120).optional(),
+  city: z.string().max(120).optional(),
+  state: z.string().max(8).optional(),
 });
 
 export class ShippingController {
@@ -28,7 +33,13 @@ export class ShippingController {
     }
 
     try {
-      const quote = await shippingService.quoteForCoordinates(body.latitude, body.longitude);
+      const quote = await shippingService.quoteForCoordinates(body.latitude, body.longitude, {
+        street: body.street || '',
+        number: body.number || '',
+        neighborhood: body.neighborhood || '',
+        city: body.city || '',
+        state: body.state || '',
+      });
       if (quote.requires_quote) {
         return reply.status(400).send(
           formatError(

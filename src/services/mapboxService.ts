@@ -39,6 +39,30 @@ export async function reverseGeocode(
   return { place_name: feature.place_name, center: feature.center };
 }
 
+/** Busca um ponto a partir do endereço escrito. Retorna null se o mapa não estiver disponível. */
+export async function forwardGeocode(
+  query: string,
+  proximity?: { lat: number; lng: number },
+): Promise<{ lat: number; lng: number } | null> {
+  const token = env.MAPBOX_ACCESS_TOKEN?.trim();
+  const text = query.trim();
+  if (!token || text.length < 3) return null;
+
+  const bias = proximity ? `&proximity=${proximity.lng},${proximity.lat}` : '';
+  const url = `${GEOCODE_BASE}/${encodeURIComponent(text)}.json?country=br&language=pt&limit=1&types=address,neighborhood,locality,place${bias}&access_token=${encodeURIComponent(token)}`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+
+  const body = (await res.json()) as {
+    features?: Array<{ center?: [number, number] }>;
+  };
+  const center = body.features?.[0]?.center;
+  if (!center || center.length < 2) return null;
+  const [lng, lat] = center;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 const DIRECTIONS_BASE = 'https://api.mapbox.com/directions/v5/mapbox/driving';
 
 /** Distância de rota em km; retorna null se Mapbox indisponível ou rota não encontrada. */

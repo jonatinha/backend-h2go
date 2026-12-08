@@ -1,5 +1,6 @@
 import type { Address } from '../types/index.js';
 import { settingsRepository } from '../repositories/settingsRepository.js';
+import { forwardGeocode } from './mapboxService.js';
 import {
   estimateRouteDistanceKm,
   parseShippingZones,
@@ -55,6 +56,7 @@ export class ShippingService {
   async quoteForCoordinates(
     latitude?: number | null,
     longitude?: number | null,
+    writtenAddress?: Pick<Address, 'street' | 'number' | 'neighborhood' | 'city' | 'state'>,
   ): Promise<ShippingQuote> {
     const config = await this.getConfig();
     const hasPoint =
@@ -78,18 +80,42 @@ export class ShippingService {
       };
     }
 
-    if (!hasPoint) {
-      throw new Error(
-        'SHIPPING_ADDRESS_REQUIRED: Escolha o endereço e marque o local no mapa para calcular o frete.',
-      );
+    let point = hasPoint ? { lat: latitude, lng: longitude } : null;
+    if (!point && writtenAddress) {
+      const query = [
+        writtenAddress.street,
+        writtenAddress.number,
+        writtenAddress.neighborhood,
+        writtenAddress.city,
+        writtenAddress.state,
+        'Brasil',
+      ]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join(', ');
+      point = await forwardGeocode(query, config.origin);
     }
 
-    const distance_km = estimateRouteDistanceKm(config.origin, { lat: latitude, lng: longitude });
+    if (!point) {
+      const base = config.zones[0];
+      return {
+        distance_km: null,
+        zone: 1,
+        shipping_fee: base?.fee ?? config.fixedFee,
+        requires_quote: false,
+        mode: 'distance',
+        rule_label: 'Frete da cidade',
+      };
+    }
+
+    const distance_km = estimateRouteDistanceKm(config.origin, point);
     return shippingQuoteForDistanceKm(distance_km, config.zones, config.maxKm);
   }
 
-  async resolveShippingFeeForAddress(address: Pick<Address, 'latitude' | 'longitude'>): Promise<number> {
-    const quote = await this.quoteForCoordinates(address.latitude, address.longitude);
+  async resolveShippingFeeForAddress(
+    address: Pick<Address, 'latitude' | 'longitude' | 'street' | 'number' | 'neighborhood' | 'city' | 'state'>,
+  ): Promise<number> {
+    const quote = await this.quoteForCoordinates(address.latitude, address.longitude, address);
     if (quote.requires_quote) {
       throw new Error(
         'SHIPPING_QUOTE_REQUIRED: Distância acima da área configurada. Entre em contato para orçamento de frete.',
